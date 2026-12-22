@@ -1,0 +1,7 @@
+^.*\.Rproj$
+^\.Rproj\.user$
+^.renv$
+^renv$
+^\.github$
+^\.git$
+^\.gitignore$

@@ -1,0 +1,127 @@
+---
+title: "Getting started with rjev"
+author: "Cedric Bouffard"
+date: "`r Sys.Date()`"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Getting started with rjev}
+  %\VignetteEncoding{UTF-8}
+  %\VignetteEngine{knitr::rmarkdown}
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", eval = FALSE)
+```
+
+## What is Jev?
+
+Jev is [TypeSafe AI](https://typesafe.ai/)'s "System One" decision model. Instead of
+generating free text like a large language model, it evaluates a set of **typed
+questions** against a `state` and returns **structured, calibrated answers** — a
+`choice`, a `score`, or a yes/no `noul` probability — that your code can branch on
+directly, with no parsing and no risk of a malformed response.
+
+`rjev` is an R client for the official TypeSafe API at
+<https://api.typesafe.ai>.
+
+## Setup
+
+Get a key from the [TypeSafe console](https://console.typesafe.ai/keys) (keys
+look like `sk-...`), then either set it for the session:
+
+```{r}
+library(rjev)
+jev_set_key("sk-...")
+```
+
+or keep it in your environment:
+
+```{r}
+Sys.setenv(TYPESAFE_API_KEY = "sk-...")
+```
+
+## The three question types
+
+Every question is exactly one of three types, and you can mix any number of them
+in a single call (they run in parallel and share the `state` cost).
+
+- `jev_choice()` — pick one of up to 255 labelled options. Returns the winning
+  choice, per-option probabilities, and a confidence.
+- `jev_score()` — rate the input on an ordered 2–10 level scale. Returns a
+  (possibly fractional) score, per-level probabilities, and a confidence.
+- `jev_noul()` — a calibrated yes/no probability from 0 to 1.
+
+Build a question with one of the helpers:
+
+```{r}
+route_q  <- jev_choice("Where should this go?",
+                       c(billing = "money", bug = "broken", account = "login"))
+urgency_q <- jev_score("How urgent is this?",
+                       c("routine", "today", "urgent", "critical"))
+escalate_q <- jev_noul("Escalate to a human now?")
+```
+
+## Making a decision
+
+Pass a `state` (a string, list/object, or vector/array) and a named list of
+questions to `jev_decide()`:
+
+```{r}
+res <- jev_decide(
+  state = "Customer: I was charged twice and nobody has replied for 3 days.",
+  questions = list(
+    route    = route_q,
+    urgency  = urgency_q,
+    escalate = escalate_q
+  )
+)
+
+res
+```
+
+`jev_decide()` returns a `jev_decision` list with three parts:
+
+- `model` — the resolved model version,
+- `answers` — a named list keyed to your questions,
+- `usage` — `input_tokens` and `output_tokens`.
+
+Access individual answers directly:
+
+```{r}
+res$answers$escalate$noul      # 0.0-1.0
+res$answers$route$choice       # "billing"
+res$answers$route$probabilities
+```
+
+## Branching on results
+
+Because the types are fixed, you can branch with plain code, no parsing:
+
+```{r}
+if (res$answers$escalate$noul > 0.7) {
+  handoff_to_human(res$answers$route$choice)
+} else {
+  auto_reply(res$answers$route$choice)
+}
+```
+
+## Pinning a model version
+
+By default Jev uses `jev-latest`. Pin a version in production so your thresholds
+don't shift over time:
+
+```{r}
+res <- jev_decide(
+  state = "Payment failed for user 1234.",
+  questions = list(escalate = jev_noul("Escalate now?")),
+  model = "jev-1.16.0"
+)
+```
+
+## Error handling
+
+`rjev` surfaces API errors as R errors with a clear message, for example `401`
+(bad key), `422` (invalid request), `429` (rate limit) or `529` (API overloaded).
+
+Temporary errors (`408`, `429`, `529` and other `5xx`) are retried twice by
+default, with an increasing wait. Change this with `max_retries`; `0` disables it.

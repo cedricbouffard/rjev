@@ -1,0 +1,27 @@
+Package: rjev
+Type: Package
+Title: R Interface to the Jev Typed-Decision API
+Version: 0.1.0
+Authors@R: c(
+    person("Cedric", "Bouffard", email = "info@cedricbouffard.com", role = c("aut", "cre"))
+    )
+Description: An R client for Jev, TypeSafe AI's "System One" decision model,
+    via the official API at https://api.typesafe.ai (the /v1/systemone endpoint).
+    Send program state and a set of typed questions ('choice', 'score', or
+    'noul') and receive calibrated, type-safe answers (with probabilities and
+    confidence) instead of free text. Useful for routing, classification,
+    scoring, guardrails, and extraction in software and agent workflows.
+License: MIT + file LICENSE
+Encoding: UTF-8
+Imports:
+    httr (>= 1.4.0),
+    jsonlite (>= 1.8.0),
+    stats
+Suggests:
+    knitr,
+    rmarkdown,
+    testthat (>= 3.2.0)
+Config/testthat/edition: 3
+VignetteBuilder: knitr
+RoxygenNote: 7.3.3
+URL: https://typesafe.ai/
